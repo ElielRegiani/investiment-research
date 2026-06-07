@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: research-postgres
+    environment:
+      POSTGRES_DB: research_db
+      POSTGRES_USER: research
+      POSTGRES_PASSWORD: research
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - research-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U research -d research_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: research-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@research.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - research-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  research-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: research-service
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: research_db
+      DB_USER: research
+      DB_PASSWORD: research
+      MARKET_CRON: "0 0 18 * * *"
+      YAHOO_ENABLED: "true"
+      ALPHA_VANTAGE_ENABLED: "true"
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-demo}
+      MOCK_PROVIDER_ENABLED: "true"
+      CACHE_TTL_MINUTES: "60"
+    ports:
+      - "8080:8080"
+    networks:
+      - research-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    restart: unless-stopped
+
+networks:
+  research-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  pgadmin_data:

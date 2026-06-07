@@ -1,0 +1,35 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:research_db}
+    username: ${DB_USER:research}
+    password: ${DB_PASSWORD:research}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+
+market:
+  cron: "0 0 18 * * *"
+  stocks:
+    - PETR4
+    - VALE3
+
+providers:
+  yahoo-finance:
+    enabled: false
+  alpha-vantage:
+    enabled: false
+  mock:
+    enabled: true
+
+cache:
+  market-data:
+    ttl-minutes: 5
+    max-size: 100
+
+logging:
+  level:
+    investment.research: DEBUG

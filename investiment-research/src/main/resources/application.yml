@@ -1,0 +1,129 @@
+spring:
+  application:
+    name: research-service
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:research_db}
+    username: ${DB_USER:research}
+    password: ${DB_PASSWORD:research}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    export:
+      prometheus:
+        enabled: true
+
+info:
+  app:
+    name: Research Service
+    description: Investment Research Platform - Market Data Collection
+    version: 1.0.0-SNAPSHOT
+
+market:
+  cron: ${MARKET_CRON:0 0 18 * * *}
+  stocks:
+    - PETR4
+    - VALE3
+    - BBAS3
+    - ITUB4
+    - BBDC4
+    - WEGE3
+    - ABEV3
+    - EGIE3
+
+cache:
+  market-data:
+    ttl-minutes: ${CACHE_TTL_MINUTES:60}
+    max-size: ${CACHE_MAX_SIZE:500}
+
+providers:
+  yahoo-finance:
+    enabled: ${YAHOO_ENABLED:true}
+    base-url: ${YAHOO_BASE_URL:https://query1.finance.yahoo.com}
+    timeout-ms: ${YAHOO_TIMEOUT_MS:5000}
+  alpha-vantage:
+    enabled: ${ALPHA_VANTAGE_ENABLED:true}
+    base-url: ${ALPHA_VANTAGE_BASE_URL:https://www.alphavantage.co}
+    api-key: ${ALPHA_VANTAGE_API_KEY:demo}
+    timeout-ms: ${ALPHA_VANTAGE_TIMEOUT_MS:8000}
+  mock:
+    enabled: ${MOCK_PROVIDER_ENABLED:true}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      yahooFinance:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 3
+      alphaVantage:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 60s
+        permittedNumberOfCallsInHalfOpenState: 3
+  retry:
+    instances:
+      yahooFinance:
+        maxAttempts: 3
+        waitDuration: 1s
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+      alphaVantage:
+        maxAttempts: 2
+        waitDuration: 2s
+  timelimiter:
+    instances:
+      yahooFinance:
+        timeoutDuration: 5s
+      alphaVantage:
+        timeoutDuration: 8s
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId}] %-5level %logger{36} - %msg%n"
+  level:
+    investment.research: INFO
+    org.springframework: WARN
